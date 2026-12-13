@@ -1,0 +1,13 @@
+{
+  "topology_file": "../../../extern/network_backend/nuwa/src/datacenter/examples/inputs/fattree_k4_100g_1u.json",
+  "failure_file": "",
+  "failure_pre_apply": false,
+  "routing": "RuleBased",
+  "transport": {
+    "protocol": "tcp",
+    "cc": "TcpDctcp",
+    "segment_size": 1448,
+    "buffer_size": 16777216,
+    "enable_ecn": true
+  }
+}
