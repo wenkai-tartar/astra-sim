@@ -69,7 +69,13 @@ void TcpNuwaTransport::Init(Ptr<StructuredTopology> topo,
         for (uint32_t iface = 1; iface < ipv4->GetNInterfaces(); ++iface) {
             for (uint32_t a = 0; a < ipv4->GetNAddresses(iface); ++a) {
                 Ipv4Address if_ip = ipv4->GetAddress(iface, a).GetLocal();
-                ip_to_rank_[if_ip.Get()] = rank;
+                auto [it, inserted] = ip_to_rank_.emplace(if_ip.Get(), rank);
+                if (!inserted && it->second != rank) {
+                    std::cerr << "Error: duplicate host IPv4 address " << if_ip
+                              << " shared by ranks " << it->second
+                              << " and " << rank << std::endl;
+                    std::exit(1);
+                }
             }
         }
 
@@ -88,6 +94,18 @@ void TcpNuwaTransport::Init(Ptr<StructuredTopology> topo,
                 this, rank));
         listen_sockets_[rank] = listener;
     }
+}
+
+Ipv4Address TcpNuwaTransport::PickUpDstIp(int dst_id) const {
+    Ptr<Ipv4> ipv4 = host_nodes_[dst_id]->GetObject<Ipv4>();
+    if (ipv4) {
+        for (uint32_t iface = 1; iface < ipv4->GetNInterfaces(); ++iface) {
+            if (ipv4->IsUp(iface) && ipv4->GetNAddresses(iface) > 0) {
+                return ipv4->GetAddress(iface, 0).GetLocal();
+            }
+        }
+    }
+    return host_ips_[dst_id];
 }
 
 uint16_t TcpNuwaTransport::AllocateSrcPort(int src_id) {
@@ -169,7 +187,7 @@ uint16_t TcpNuwaTransport::SendFlow(int src_id,
         this, key);
     tx_socket->SetCloseCallbacks(tx_close_cb, tx_close_cb);
 
-    tx_socket->Connect(InetSocketAddress(host_ips_[dst_id], kListenPort));
+    tx_socket->Connect(InetSocketAddress(PickUpDstIp(dst_id), kListenPort));
     return src_port;
 }
 

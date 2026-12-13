@@ -59,6 +59,7 @@ class TcpNuwaTransport : public INuwaTransport {
     }
 
     uint16_t AllocateSrcPort(int src_id);
+    ns3::Ipv4Address PickUpDstIp(int dst_id) const;
     void PumpSend(std::shared_ptr<ActiveFlow> flow);
     bool HandleAcceptRequest(ns3::Ptr<ns3::Socket> socket,
                              const ns3::Address& from);
