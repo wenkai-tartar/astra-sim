@@ -12,6 +12,7 @@ LICENSE file in the root directory of this source tree.
 #define NS3_LOG_COMPAT_UNDEF_SYSLOG
 #include "astra-sim/network_frontend/ns3/ns3_log_monkey_patch.h"
 
+#include "RdmaNuwaTransport.hh"
 #include "TcpNuwaTransport.hh"
 #include "ns3/core-module.h"
 #include "ns3/datacenter-module.h"
@@ -383,23 +384,48 @@ void setup_nuwa_simulation(const string& net_cfg_path) {
             transport_cfg.segment_size = t.value("segment_size", transport_cfg.segment_size);
             transport_cfg.buffer_size = t.value("buffer_size", transport_cfg.buffer_size);
             transport_cfg.enable_ecn = t.value("enable_ecn", transport_cfg.enable_ecn);
+            transport_cfg.rdma_cc_mode = t.value("cc_mode", transport_cfg.rdma_cc_mode);
+            transport_cfg.rdma_payload_size = t.value("payload_size", transport_cfg.rdma_payload_size);
+            transport_cfg.rdma_buffer_mb = t.value("buffer_mb", transport_cfg.rdma_buffer_mb);
+            transport_cfg.rdma_pause_time = t.value("pause_time", transport_cfg.rdma_pause_time);
+            transport_cfg.rdma_headroom_factor = t.value("headroom_factor", transport_cfg.rdma_headroom_factor);
+            transport_cfg.rdma_enable_qcn = t.value("enable_qcn", transport_cfg.rdma_enable_qcn);
+            transport_cfg.rdma_dynamic_pfc = t.value("dynamic_pfc", transport_cfg.rdma_dynamic_pfc);
+            transport_cfg.rdma_has_win = t.value("has_win", transport_cfg.rdma_has_win);
+            transport_cfg.rdma_var_win = t.value("var_win", transport_cfg.rdma_var_win);
+            transport_cfg.rdma_fast_react = t.value("fast_react", transport_cfg.rdma_fast_react);
+            transport_cfg.rdma_ack_high_prio = t.value("ack_high_prio", transport_cfg.rdma_ack_high_prio);
+            transport_cfg.rdma_max_rtt_ns = t.value("max_rtt_ns", transport_cfg.rdma_max_rtt_ns);
+            transport_cfg.rdma_max_bdp_bytes = t.value("max_bdp_bytes", transport_cfg.rdma_max_bdp_bytes);
+            transport_cfg.rdma_u_target = t.value("u_target", transport_cfg.rdma_u_target);
         }
+    }
+
+    auto link_mode = (transport_cfg.protocol == "rdma")
+                         ? TopologyHelper::LinkMode::QbbRdma
+                         : TopologyHelper::LinkMode::PointToPoint;
+    if (transport_cfg.protocol == "rdma") {
+        AstraNuwa::RdmaNuwaTransport::ConfigureDefaults(transport_cfg);
     }
 
     auto t0 = chrono::steady_clock::now();
     g_topo = JsonTopologyHelper::BuildFromFile(
-        topo_path, failure_path, failure_pre_apply, routing_override);
+        topo_path, failure_path, failure_pre_apply, routing_override, link_mode);
     auto t1 = chrono::steady_clock::now();
     double init_ms = chrono::duration<double, milli>(t1 - t0).count();
     cout << "[ASTRA-sim + Nuwa] Topology & routing initialized in " << init_ms
-         << " ms (hosts=" << g_topo->GetLevel(0).GetN()
+         << " ms (protocol=" << transport_cfg.protocol
+         << ", hosts=" << g_topo->GetLevel(0).GetN()
          << ", total_nodes=" << g_topo->GetAll().GetN() << ")." << endl;
 
-    if (transport_cfg.protocol != "tcp") {
+    if (transport_cfg.protocol == "tcp") {
+        g_transport = make_unique<AstraNuwa::TcpNuwaTransport>();
+    } else if (transport_cfg.protocol == "rdma") {
+        g_transport = make_unique<AstraNuwa::RdmaNuwaTransport>();
+    } else {
         cerr << "Error: unsupported transport protocol: " << transport_cfg.protocol << endl;
         exit(1);
     }
-    g_transport = make_unique<AstraNuwa::TcpNuwaTransport>();
     if (!fct_output_path.empty()) {
         g_fct_out.open(fct_output_path);
         if (!g_fct_out.is_open()) {
