@@ -17,12 +17,14 @@ LICENSE file in the root directory of this source tree.
 #include "ns3/qbb-net-device.h"
 #include "ns3/rdma-driver.h"
 #include "ns3/rdma-hw.h"
+#include "ns3/non-minimal-policy.h"
 #include "ns3/rule-based-routing.h"
 #include "ns3/simulator.h"
 #include "ns3/switch-node.h"
 #include "ns3/uinteger.h"
 
 #include <algorithm>
+#include <cmath>
 #include <iostream>
 
 namespace AstraNuwa {
@@ -158,7 +160,14 @@ void RdmaNuwaTransport::Init(Ptr<StructuredTopology> topo,
 
     // Estimate global max RTT & BDP in O(1) (matches global_t=1 in astra-network-ns3).
     uint32_t num_levels = topo->GetNumLevels();
-    uint64_t max_hops = std::max<uint64_t>(2, 2 * (num_levels > 1 ? (num_levels - 1) : 1));
+    uint64_t max_hops =
+        (num_levels > 1)
+            ? std::max<uint64_t>(2, 2ULL * (num_levels - 1))
+            : std::max<uint64_t>(
+                  4,
+                  static_cast<uint64_t>(
+                      std::ceil(std::cbrt(static_cast<double>(hosts.GetN())))) *
+                      2ULL);
     uint64_t tx_delay_ns = (cfg_.rdma_payload_size * 8ULL * 1000000000ULL) / nic_rate_bps;
     max_rtt_ns_ = (cfg_.rdma_max_rtt_ns > 0)
                       ? cfg_.rdma_max_rtt_ns
@@ -259,6 +268,54 @@ void RdmaNuwaTransport::Init(Ptr<StructuredTopology> topo,
                         sip, dip, 0x11, sport, dport, nullptr, 0, true);
                 },
                 rbr));
+            // Enable host-level transit forwarding on multi-interface / direct topologies
+            // (e.g. 3D Torus, Mesh, BCube). Single-NIC hosts (Fat-Tree, Star) skip this for 0 overhead.
+            if (ipv4->GetNInterfaces() > 2) {
+                rdmaHw->SetExternalTransitRouteCallback(MakeBoundCallback(
+                    +[](Ptr<RuleBasedRouting> routing,
+                        Ptr<const Packet> p,
+                        const CustomHeader& ch,
+                        uint32_t inIf) -> int32_t {
+                        uint16_t sport = 0;
+                        uint16_t dport = 0;
+                        if (ch.l3Prot == 0x11) {
+                            sport = ch.udp.sport;
+                            dport = ch.udp.dport;
+                        } else if (ch.l3Prot == 0xFC || ch.l3Prot == 0xFD) {
+                            sport = ch.ack.sport;
+                            dport = ch.ack.dport;
+                        } else if (ch.l3Prot == 0xFF) {
+                            sport = ch.cnp.fid;
+                            dport = 0;
+                        }
+                        return routing->LookupOutInterface(
+                            Ipv4Address(ch.sip),
+                            Ipv4Address(ch.dip),
+                            ch.l3Prot,
+                            sport,
+                            dport,
+                            p,
+                            inIf,
+                            false);
+                    },
+                    rbr));
+            }
+            // Attach NonMinimalRoutingTag on packet injection when host has a non-minimal policy
+            // (e.g. Torus + Detour).
+            if (rbr->GetNonMinimalPolicy() != nullptr) {
+                rdmaHw->SetExternalPacketInjectCallback(MakeBoundCallback(
+                    +[](Ptr<RuleBasedRouting> routing,
+                        Ptr<Packet> p,
+                        Ipv4Address sip,
+                        Ipv4Address dip,
+                        uint8_t l3Prot,
+                        uint16_t sport,
+                        uint16_t dport) {
+                        routing->LookupOutInterface(
+                            sip, dip, l3Prot, sport, dport, p, 0, true);
+                    },
+                    rbr));
+            }
         }
 
         Ptr<RdmaDriver> rdma = CreateObject<RdmaDriver>();
