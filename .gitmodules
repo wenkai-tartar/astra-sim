@@ -19,3 +19,6 @@
 [submodule "extern/network_backend/csg-htsim"]
 	path = extern/network_backend/csg-htsim
 	url = https://github.com/Broadcom/csg-htsim.git
+[submodule "extern/network_backend/nuwa"]
+	path = extern/network_backend/nuwa
+	url = https://github.com/wenkai-tartar/astra-network-nuwa.git
