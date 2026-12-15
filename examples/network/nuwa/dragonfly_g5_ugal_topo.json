@@ -1,0 +1,43 @@
+{
+  "routing": "RuleBased",
+  "link": {
+    "bandwidth": "100Gbps",
+    "delay": "1us"
+  },
+  "nonMinimal": {
+    "algorithm": "UGAL",
+    "alpha": 1.0,
+    "detourPenalty": 1.0,
+    "transitFields": [
+      2
+    ],
+    "metric": "bytes",
+    "seed": 1
+  },
+  "levels": [
+    {
+      "dims": [
+        {
+          "template": "ClosLayer",
+          "nodeNum": 1,
+          "subBlockNum": 2,
+          "groupNum": 1
+        },
+        {
+          "template": "CliqeToR",
+          "nodeNum": 0,
+          "dim": 2,
+          "outLinkNum": 1,
+          "mode": "rel"
+        },
+        {
+          "template": "CliqeToR",
+          "nodeNum": 0,
+          "dim": 5,
+          "outLinkNum": 2,
+          "mode": "abs"
+        }
+      ]
+    }
+  ]
+}

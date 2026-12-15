@@ -1,0 +1,34 @@
+{
+  "routing": "RuleBased",
+  "link": {
+    "bandwidth": "100Gbps",
+    "delay": "1us"
+  },
+  "nonMinimal": {
+    "algorithm": "Detour",
+    "detourStages": 2,
+    "transitFields": [
+      0,
+      1
+    ],
+    "seed": 1
+  },
+  "levels": [
+    {
+      "dims": [
+        {
+          "template": "DimTorus",
+          "dim": 3
+        },
+        {
+          "template": "DimTorus",
+          "dim": 3
+        },
+        {
+          "template": "DimTorus",
+          "dim": 3
+        }
+      ]
+    }
+  ]
+}

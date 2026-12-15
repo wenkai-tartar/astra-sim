@@ -1,0 +1,26 @@
+## ******************************************************************************
+## This source code is licensed under the MIT license found in the
+## LICENSE file in the root directory of this source tree.
+##
+## Ubuntu 24.04 (GCC 13 / C++23) build environment for ASTRA-sim + Nüwa backend.
+## ******************************************************************************
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    g++ \
+    git \
+    cmake \
+    ninja-build \
+    python3 \
+    python3-pip \
+    protobuf-compiler \
+    libprotobuf-dev \
+    libboost-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app/astra-sim

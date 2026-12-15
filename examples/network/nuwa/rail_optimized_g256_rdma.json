@@ -1,0 +1,20 @@
+{
+  "topology_file": "../../../extern/network_backend/nuwa/src/datacenter/examples/inputs/rail_optimized_g256_gps8_npa16_psw8_100g_1u.json",
+  "failure_file": "",
+  "failure_pre_apply": false,
+  "routing": "RuleBased",
+  "transport": {
+    "protocol": "rdma",
+    "cc_mode": 12,
+    "payload_size": 1000,
+    "buffer_mb": 32,
+    "enable_qcn": true,
+    "dynamic_pfc": true,
+    "has_win": true,
+    "var_win": true,
+    "fast_react": true,
+    "ack_high_prio": false,
+    "max_rtt_ns": 0,
+    "u_target": 0.95
+  }
+}
